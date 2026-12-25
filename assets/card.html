@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Year in Claude Code</title>
+<style>
+  body { margin:0; background:#0f0f0e; color:#e8e6e0; font:15px ui-monospace, Menlo, monospace;
+         display:flex; flex-direction:column; align-items:center; gap:12px; padding:16px; }
+  canvas { height:82vh; max-width:100%; object-fit:contain; border-radius:18px; border:1px solid #33322e; }
+  button { font:inherit; padding:10px 18px; border-radius:8px; border:1px solid #d97757;
+           background:none; color:#d97757; cursor:pointer; }
+  button:hover { background:#d97757; color:#141413; }
+  button:disabled { opacity:.4; }
+  p { margin:0; min-height:1.4em; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1920" role="img" aria-label="Year in Claude Code recap"></canvas>
+<div>
+  <button id="play">Replay</button>
+  <button id="video">Save video</button>
+  <button id="image">Save my card</button>
+  <button id="receipt">Save receipt</button>
+</div>
+<p id="note" aria-live="polite"></p>
+<script>
+const D = __DATA__, s = D.stats;
+const canvas = document.getElementById('c'), note = document.getElementById('note');
+const BG = '#141413', INK = '#eeece6', DIM = '#8a877f', CLAY = '#d97757', GREEN = '#7bc47f', LINE = '#3a3833';
+const MONO = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace';
+const has = k => s[k] !== undefined;
+const num = n => n >= 1e9 ? (n/1e9).toFixed(1)+'B' : n >= 1e6 ? (n/1e6).toFixed(1)+'M' : n.toLocaleString('en-US');
+const usd = n => '$' + n.toLocaleString('en-US');
+const WHY = {'Night Owl':'Your best work starts after midnight.', 'Early Bird':'Shipping before the coffee lands.',
+  'One-Line Commander':'Few words. Big orders.', 'Essay Architect':'Why send a line when you can send a saga?',
+  'Serial Reviser':'Good is fine. One more go.', 'Streak Keeper':'Days off are a rumor.', 'Steady Builder':'No drama. Brick by brick.'};
+const VERBS = ['Pondering', 'Noodling', 'Percolating', 'Conjuring', 'Ruminating', 'Simmering', 'Finagling', 'Marinating'];
+const GLYPHS = ['·', '✢', '✳', '✶', '✻', '✽', '✻', '✶', '✳', '✢'];
+
+// Original pixel owl, drawn from blocks.
+const OWL = ['x.........x', 'xx.......xx', 'xxxxxxxxxxx', 'x..xxxxx..x', 'x.oxxxxxo.x', 'x..xx.xx..x',
+             'xxxxx.xxxxx', '.xxxxxxxxx.', '..xxxxxxx..', '...x...x...'];
+
+// Scene: a slash command, a tool call, one big value and a few result lines.
+const scenes = [];
+const add = (cmd, call, big, ...lines) => scenes.push({cmd, call, big, lines: lines.filter(Boolean)});
+
+add('/wrapped ' + s.year, 'Read(your year)', 'ready?', 'Claude Code, unwrapped', 'No prompts or project names shown');
+if (has('tokens')) add('/tokens', 'Count(every token)', num(s.tokens), 'tokens burned',
+  has('reread_percent') && s.reread_percent + '% were cache re-reads', has('novels') && 'Claude wrote about ' + num(s.novels) + ' novels');
+if (has('cost_usd')) {
+  if (D.guess != null) add('/guess', 'Recall(your guess)', usd(D.guess), 'You thought it cost this.', 'It did not.');
+  const top = has('cost_by_model') && Object.entries(s.cost_by_model)[0];
+  add('/cost', 'Price(tokens × list rate)', usd(s.cost_usd), 'at API list price', 'NOT what your plan charged',
+    top && s.cost_usd && top[0] + ' is ' + Math.round(100 * top[1] / s.cost_usd) + '% of it',
+    s.unpriced_tokens > 0 && num(s.unpriced_tokens) + ' tokens had no price');
+}
+if (has('kwh')) add('/footprint', 'Estimate(energy)', s.kwh[0] + '–' + s.kwh[1], 'kWh of electricity (rough)',
+  has('co2_kg') && s.co2_kg[0] + '–' + s.co2_kg[1] + ' kg of CO₂', has('car_miles') && '≈ driving ' + num(s.car_miles) + ' miles by gas car',
+  has('water_liters') && '≈ ' + num(s.water_liters) + ' liters of water', 'Estimates, not measurements');
+if (s.esc > 0) add('/esc', 'Grep("interrupted")', num(s.esc), 'times you hit Esc', '“no no no, STOP”');
+if (has('youre_right')) add('/flattery', 'Grep("you\'re right")', num(s.youre_right), 'times Claude said',
+  '“you\'re right”', s.youre_right ? 'You love to hear it.' : 'Stone cold honesty.');
+if (has('tools') && Object.keys(s.tools).length) {
+  const list = Object.entries(s.tools);
+  add('/moves', 'Rank(tool calls)', list[0][0], 'was your signature move', ...list.slice(0, 4).map(([k, v]) => k + '  × ' + num(v)));
+}
+if (s.memory_wipes > 0 || s.api_errors > 0) add('/survived', 'Read(incident log)', num(s.memory_wipes || 0), 'memory wipes (compactions)',
+  s.api_errors > 0 && num(s.api_errors) + ' API errors. You stayed.', s.subagents > 0 && num(s.subagents) + ' subagents sent into the field');
+if (has('personality')) scenes.push({cmd: '/whoami', call: 'Judge(your habits)', owl: s.personality === 'Night Owl', big: s.personality,
+  lines: [WHY[s.personality], has('latest_night') && 'Latest night: ' + s.latest_night,
+          has('longest_streak') && s.longest_streak + ' days in a row'].filter(Boolean)});
+if (has('please')) add('/manners', 'Grep("please")', num(s.please), 'times you said please',
+  has('thanks') && (s.thanks ? 'thanks: ' + num(s.thanks) : 'thanks: 0. Cold.'));
+if (D.roast) add('/roast', 'Judge(no mercy)', 'ouch',
+  has('thanks') && s.thanks === 0 ? 'Still waiting on that thank you.' : 'You made a video about your terminal.',
+  s.esc > 0 && 'Your Esc key has filed a complaint.',
+  has('cost_usd') && s.cost_usd > 1000 && 'Your plan is praying you never do the math.');
+const f = D.friend;
+if (f) add('/versus', 'Diff(you, them)', 'fight', ...[['tokens','Tokens', num], ['cost_usd','Cost', usd], ['esc','Esc', num], ['longest_streak','Streak', num]]
+  .filter(([k]) => has(k) && f[k] !== undefined).map(([k, l, fmt]) => `${l}: ${fmt(s[k])} vs ${fmt(f[k])}`));
+const MOTTOS = {'Night Owl':'Ship after dark.', 'Early Bird':'Ship before sunrise.', 'One-Line Commander':'Say less. Ship more.',
+  'Essay Architect':'Context is king.', 'Serial Reviser':'One more pass.', 'Streak Keeper':'Never break the chain.', 'Steady Builder':'Brick by brick.'};
+const MOTTO = (MOTTOS[s.personality] || 'Keep building.') + ' ' +
+  (s.thanks === 0 ? 'Say thanks sometimes.' : s.longest_streak >= 14 ? 'Keep the streak.' : 'Stay curious.');
+const final = {final: true};
+const wrap = {wrap: true};
+scenes.push(final, wrap);
+
+const shortDay = d => new Date(d + 'T12:00').toLocaleDateString('en-US', {month:'short', day:'numeric'});
+const range = () => has('from') && has('to') ? shortDay(s.from) + ' to ' + shortDay(s.to) + ', ' + s.year : String(s.year);
+
+// A shop receipt of the year, 4:5.
+function receipt(g) {
+  g.fillStyle = BG; g.fillRect(0, 0, 1080, 1350);
+  g.fillStyle = '#f6f3ea'; g.beginPath(); g.moveTo(130, 60); g.lineTo(950, 60); g.lineTo(950, 1270);
+  for (let x = 950; x > 130; x -= 41) { g.lineTo(x - 20.5, 1245); g.lineTo(x - 41, 1270); }
+  g.closePath(); g.fill();
+  const rule = y => type(g, '- '.repeat(40), 540, y, 26, '#8a877f', 400, 740, 'center');
+  const row = (label, value, y, size = 34, weight = 400) => {
+    type(g, label, 170, y, size, BG, weight, 430); type(g, value, 910, y, size, BG, weight, 300, 'right');
+  };
+  type(g, 'TOKEN RECEIPT', 540, 135, 62, BG, 700, 740, 'center');
+  type(g, 'Claude Code, ' + range(), 540, 200, 30, BG, 400, 740, 'center');
+  rule(250);
+  let y = 305;
+  const line = (label, value) => { row(label, value, y); y += 58; };
+  if (has('tokens')) line('Tokens', num(s.tokens));
+  if (has('cost_usd') && has('cost_by_model')) Object.entries(s.cost_by_model).forEach(([m, c]) => line('  ' + m, usd(c)));
+  if (has('esc')) line('Esc presses', num(s.esc));
+  if (has('memory_wipes')) line('Memory wipes', num(s.memory_wipes));
+  if (has('please')) line('Pleases', num(s.please));
+  if (has('thanks')) line('Thank-yous', num(s.thanks));
+  if (has('co2_kg')) line('CO2, rough estimate', s.co2_kg[0] + '-' + s.co2_kg[1] + ' kg');
+  rule(y); y += 60;
+  if (has('cost_usd')) { row('TOTAL', usd(s.cost_usd), y, 52, 700); y += 55;
+    type(g, 'At API list price. Not what you paid.', 540, y, 26, BG, 400, 740, 'center'); y += 60; }
+  type(g, 'THANK YOU FOR PROMPTING', 540, 1135, 34, BG, 700, 740, 'center');
+  type(g, 'Unofficial. Not affiliated with Anthropic.', 540, 1180, 24, '#6b685f', 400, 740, 'center');
+  type(g, 'Powered by Rahul D Sarker', 540, 1215, 19, '#6b685f', 400, 740, 'center');
+}
+
+const clamp = x => Math.max(0, Math.min(1, x));
+const ease = x => 1 - Math.pow(1 - clamp(x), 3);
+
+function type(g, str, x, y, size, color = INK, weight = 400, max = 1080 - x - 60, align = 'left') {
+  g.font = `${weight} ${size}px ${MONO}`;
+  const w = g.measureText(str).width;
+  if (w > max) g.font = `${weight} ${Math.floor(size * max / w)}px ${MONO}`;
+  g.fillStyle = color; g.textAlign = align; g.textBaseline = 'middle'; g.fillText(str, x, y);
+}
+function box(g, x, y, w, h, color) {
+  g.strokeStyle = color; g.lineWidth = 3; g.beginPath(); g.roundRect(x, y, w, h, 18); g.stroke();
+}
+function owl(g, x, y, px) {
+  OWL.forEach((row, r) => [...row].forEach((c, i) => {
+    if (c === '.') return;
+    g.fillStyle = c === 'o' ? INK : CLAY; g.fillRect(x + i * px, y + r * px, px + 1, px + 1);
+  }));
+}
+function chrome(g, h, t) {
+  g.fillStyle = BG; g.fillRect(0, 0, 1080, h);
+  g.fillStyle = 'rgba(255,255,255,.035)';
+  for (let y = 40; y < h; y += 40) for (let x = 40; x < 1080; x += 40) g.fillRect(x, y, 3, 3);
+  box(g, 60, 70, 960, 130, CLAY);
+  type(g, '✻', 100, 135, 56, CLAY, 700);
+  type(g, `Your ${s.year} in Claude Code`, 180, 135, 42, INK, 700);
+  type(g, 'Powered by Rahul D Sarker', 540, h - 26, 19, DIM, 400, 900, 'center');
+}
+
+function wrapCard(g, h, t) {
+  chrome(g, h, t);
+  const line = (str, y, size, color, weight, at) => {
+    g.globalAlpha = ease((t - at) / .6); type(g, str, 540, y, size, color, weight, 940, 'center'); g.globalAlpha = 1;
+  };
+  line('✻', h * .22, 150, CLAY, 700, 0);
+  line("That's a wrap.", h * .35, 100, INK, 700, .3);
+  line('Happy New Year', h * .47, 76, INK, 400, 1.1);
+  g.shadowColor = CLAY; g.shadowBlur = 45;
+  line(String(s.year + 1), h * .56, 230, CLAY, 700, 1.5);
+  g.shadowBlur = 0;
+  line('YOUR MOTTO', h * .70, 32, DIM, 400, 2.2);
+  MOTTO.split(/(?<=\.) /).forEach((part, i) => line(part, h * .75 + i * 80, 56, INK, 700, 2.4 + i * .4));
+}
+
+function finalCard(g, h, t) {
+  chrome(g, h, t);
+  const rows = [has('tokens') && ['Tokens', num(s.tokens)], has('cost_usd') && ['At list price', usd(s.cost_usd)],
+    has('co2_kg') && ['CO₂ (rough)', s.co2_kg[0] + '–' + s.co2_kg[1] + ' kg'], s.esc > 0 && ['Esc presses', num(s.esc)],
+    has('youre_right') && ['"You\'re right"', num(s.youre_right)], has('longest_streak') && ['Best streak', s.longest_streak + ' days'],
+    has('please') && ['Pleases', num(s.please)]].filter(Boolean);
+  const top = 250, bottom = h - 205, span = bottom - top;
+  box(g, 60, top, 960, span, LINE);
+  const isOwl = s.personality === 'Night Owl';
+  if (isOwl) owl(g, 540 - 5.5 * span * .016, top + span * .04, span * .016);
+  else type(g, '✻', 540, top + span * .12, span * .15, CLAY, 700, 800, 'center');
+  type(g, has('personality') ? s.personality : 'Mystery Legend', 540, top + span * .27, 72, CLAY, 700, 880, 'center');
+  rows.forEach(([k, v], i) => {
+    const y = top + span * .37 + i * span * .085;
+    if (t < .2 + i * .12) return;
+    type(g, '⏺', 110, y, 30, GREEN); type(g, k, 165, y, 38, DIM);
+    type(g, v, 970, y, 44, INK, 700, 400, 'right');
+  });
+  type(g, range(), 540, h - 165, 30, DIM, 400, 960, 'center');
+  type(g, '> what did yours say? #TokenReceipt', 540, h - 120, 34, INK, 400, 960, 'center');
+  type(g, 'Unofficial. Not affiliated with Anthropic.', 540, h - 62, 26, DIM, 400, 960, 'center');
+}
+
+function draw(target, scene, t, index = 0) {
+  const g = target.getContext('2d'), h = target.height;
+  if (scene.final) return finalCard(g, h, t);
+  if (scene.wrap) return wrapCard(g, h, t);
+  chrome(g, h, t);
+  // 1. type the command
+  box(g, 60, 260, 960, 110, LINE);
+  const typed = scene.cmd.slice(0, Math.floor(clamp(t / .6) * scene.cmd.length));
+  type(g, '> ' + typed + (Math.floor(t * 3) % 2 ? '▌' : ''), 100, 315, 46, INK);
+  // 2. think
+  if (t > .65) {
+    const done = t > 1.4, glyph = GLYPHS[Math.floor(t * 12) % GLYPHS.length];
+    type(g, done ? '⏺' : glyph, 80, 460, 44, done ? GREEN : CLAY, 700);
+    type(g, done ? scene.call : VERBS[index % VERBS.length] + '…', 150, 460, 42, done ? INK : CLAY, done ? 700 : 400);
+    if (!done) type(g, `(${Math.ceil(t)}s · esc to interrupt)`, 150, 525, 32, DIM);
+  }
+  if (t <= 1.4) return;
+  // 3. reveal
+  type(g, '⎿', 110, 545, 44, DIM);
+  const rise = (1 - ease((t - 1.4) / .5)) * 50;
+  g.globalAlpha = ease((t - 1.4) / .4);
+  if (scene.owl) owl(g, 540 - 5.5 * 26, 600 + rise, 26);
+  g.shadowColor = CLAY; g.shadowBlur = 45;
+  type(g, scene.big, 540, (scene.owl ? 980 : 800) + rise, 230, CLAY, 700, 920, 'center');
+  g.shadowBlur = 0; g.globalAlpha = 1;
+  scene.lines.forEach((line, i) => {
+    const at = 1.8 + i * .28;
+    if (t < at) return;
+    g.globalAlpha = ease((t - at) / .25);
+    type(g, line, 540, (scene.owl ? 1140 : 1010) + i * 115, i ? 48 : 60, i ? '#c4c0b6' : INK, i ? 400 : 700, 920, 'center');
+    g.globalAlpha = 1;
+  });
+  type(g, '▮'.repeat(index + 1) + '▯'.repeat(scenes.length - index - 1), 540, h - 100, 34, CLAY, 400, 900, 'center');
+}
+
+const SECONDS = 6.5, END = 7, PACE = .65;  // PACE slows the typing and reveals
+let frame, audio, speaker, tape;
+function beep(freq, at, length = .08, kind = 'triangle', volume = .08) {
+  const o = audio.createOscillator(), v = audio.createGain(), start = audio.currentTime + at;
+  o.type = kind; o.frequency.value = freq;
+  v.gain.setValueAtTime(volume, start); v.gain.exponentialRampToValueAtTime(.001, start + length);
+  o.connect(v); v.connect(speaker); v.connect(tape); o.start(start); o.stop(start + length);
+}
+function sounds(scene) {
+  if (!audio) return;
+  const quiet = scene.final || scene.wrap;
+  if (!quiet) for (let i = 0; i < 8; i++) beep(1400 + (i * 137) % 500, i * .09, .025, 'square', .025);  // keys
+  [523, 784, 1047].forEach((n, k) => beep(n, (quiet ? 0 : 1.4 / PACE) + k * .08, .25));  // reveal
+}
+function wake() {  // browsers only allow sound after a click
+  if (audio) return audio.resume();
+  audio = new AudioContext(); speaker = audio.destination; tape = audio.createMediaStreamDestination();
+}
+function play(done) {
+  cancelAnimationFrame(frame);
+  const start = performance.now();
+  let last = -1;
+  (function tick(now) {
+    const t = Math.max(0, now - start) / 1000;
+    const i = Math.min(Math.floor(t / SECONDS), scenes.length - 1);
+    if (i !== last) { last = i; sounds(scenes[i]); }
+    draw(canvas, scenes[i], (t - i * SECONDS) * PACE, i);
+    if (t >= (scenes.length - 1) * SECONDS + END && done) { done(); done = null; }
+    frame = requestAnimationFrame(tick);
+  })(start);
+}
+
+function save(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+let started = false;
+function begin() { started = true; wake(); play(); }
+function startScreen() {
+  const g = canvas.getContext('2d'), h = canvas.height;
+  chrome(g, h, 0);
+  type(g, '▶', 540, h * .42, 220, CLAY, 700, 900, 'center');
+  type(g, 'Tap to play', 540, h * .55, 90, INK, 700, 900, 'center');
+  type(g, 'sound on', 540, h * .61, 44, DIM, 400, 900, 'center');
+}
+canvas.style.cursor = 'pointer';
+canvas.tabIndex = 0;
+canvas.onclick = () => { if (!started) begin(); };
+canvas.onkeydown = e => { if (!started && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); begin(); } };
+document.getElementById('play').onclick = begin;
+document.getElementById('image').onclick = () => {
+  const out = document.createElement('canvas'); out.width = 1080; out.height = 1350;
+  draw(out, final, 9);
+  out.toBlob(b => save(b, `claude-code-${s.year}.png`));
+};
+document.getElementById('receipt').onclick = () => {
+  const out = document.createElement('canvas'); out.width = 1080; out.height = 1350;
+  receipt(out.getContext('2d'));
+  out.toBlob(b => save(b, `token-receipt-${s.year}.png`));
+};
+document.getElementById('video').onclick = () => {
+  if (!window.MediaRecorder || !canvas.captureStream) {
+    note.textContent = 'This browser cannot record video. Screen-record the replay instead.'; return;
+  }
+  started = true;
+  wake();
+  const kind = ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t));
+  const stream = new MediaStream([...canvas.captureStream(30).getTracks(), ...tape.stream.getTracks()]);
+  const chunks = [], buttons = document.querySelectorAll('button');
+  const recorder = new MediaRecorder(stream, {mimeType: kind, videoBitsPerSecond: 8e6});
+  recorder.ondataavailable = e => chunks.push(e.data);
+  recorder.onstop = () => {
+    const ext = kind.includes('mp4') ? 'mp4' : 'webm';
+    save(new Blob(chunks, {type: kind}), `claude-code-${s.year}.${ext}`);
+    buttons.forEach(b => b.disabled = false);
+    note.textContent = ext === 'mp4' ? 'Saved.' : 'Saved as WebM. Some platforms need it converted to MP4.';
+  };
+  buttons.forEach(b => b.disabled = true);
+  note.textContent = `Recording ${(scenes.length - 1) * SECONDS + END} seconds. Keep this tab in front.`;
+  draw(canvas, scenes[0], 0);
+  recorder.start();
+  play(() => recorder.stop());
+};
+// Browsers block sound before a click, unless this page is already allowed to play it.
+wake();
+if (audio.state === 'running') { started = true; play(); } else startScreen();
+</script>
+</body>
+</html>
