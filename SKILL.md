@@ -1,9 +1,9 @@
 ---
 name: token-receipt
-description: Make a shareable Claude Code year-in-review (terminal-style 9:16 video, image card, captions) with tokens, estimated cost, estimated environmental impact and fun habits. Use for "my Claude Code wrapped", "year in Claude Code", "recap my Claude Code usage".
+description: Claude Code Wrapped 2026 (Token Receipt). Make a shareable Claude Code year wrap or year-in-review (terminal-style 9:16 video, image card, captions) with tokens, estimated cost, estimated environmental impact and fun habits. Use for "Claude Wrapped", "my token receipt", "my Claude Code wrapped", "year in Claude Code", "recap my Claude Code usage".
 ---
 
-# Token Receipt
+# Claude Code Wrapped (Token Receipt)
 
 `scripts/stats.py` reads `~/.claude/projects`, does all the counting and builds the card. Python 3.9+, no packages, no network.
 

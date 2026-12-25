@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Year in Claude Code</title>
+<title>Claude Code Wrapped: your year in review</title>
 <style>
   body { margin:0; background:#0f0f0e; color:#e8e6e0; font:15px ui-monospace, Menlo, monospace;
          display:flex; flex-direction:column; align-items:center; gap:12px; padding:16px; }
@@ -145,7 +145,7 @@ function chrome(g, h, t) {
   for (let y = 40; y < h; y += 40) for (let x = 40; x < 1080; x += 40) g.fillRect(x, y, 3, 3);
   box(g, 60, 70, 960, 130, CLAY);
   type(g, '✻', 100, 135, 56, CLAY, 700);
-  type(g, `Your ${s.year} in Claude Code`, 180, 135, 42, INK, 700);
+  type(g, `Claude Code Wrapped ${s.year}`, 180, 135, 42, INK, 700);
   type(g, 'Powered by Rahul D Sarker', 540, h - 26, 19, DIM, 400, 900, 'center');
 }
 
@@ -183,7 +183,7 @@ function finalCard(g, h, t) {
     type(g, v, 970, y, 44, INK, 700, 400, 'right');
   });
   type(g, range(), 540, h - 165, 30, DIM, 400, 960, 'center');
-  type(g, '> what did yours say? #TokenReceipt', 540, h - 120, 34, INK, 400, 960, 'center');
+  type(g, '> what did yours say? #ClaudeCodeWrapped', 540, h - 120, 34, INK, 400, 960, 'center');
   type(g, 'Unofficial. Not affiliated with Anthropic.', 540, h - 62, 26, DIM, 400, 960, 'center');
 }
 

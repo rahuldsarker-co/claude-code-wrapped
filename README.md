@@ -1,14 +1,14 @@
-# Token Receipt
+# Claude Code Wrapped 2026: your year in review (Token Receipt)
 
-Your year in Claude Code: what it cost at list price, what it may have burned, and your habits, as a terminal-style video, a share card and a receipt.
+An unofficial Claude Wrapped for Claude Code. See your 2026 year wrap: tokens used, what it would cost at list price, a rough carbon footprint and your coding habits, as a terminal-style video, a share card and a receipt.
 
 ## Install
 
 ```bash
-git clone https://github.com/rahuldsarker-co/token-receipt ~/.claude/skills/token-receipt
+git clone https://github.com/rahuldsarker-co/claude-code-wrapped ~/.claude/skills/token-receipt
 ```
 
-Then in Claude Code, ask: `make my token receipt`.
+Then in Claude Code, ask: `make my Claude Code Wrapped`.
 
 Or run it without Claude, and open `token-receipt-output/card.html`:
 
